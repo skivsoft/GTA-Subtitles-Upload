@@ -18,14 +18,9 @@ WORD_PATTERN = re.compile(r"[\w']+", re.UNICODE)
 def align_subtitles(context: Context) -> None:
     """Use an existing English SRT or WhisperX timings, then share them by cue label."""
 
-    jobs = [
-        (episode, next(iter(sorted((context.tv_dir / episode.name).glob("*.mp4"))), None))
-        for episode in context.episodes
-        if not episode.has_srt
-    ]
-    jobs = [(episode, video) for episode, video in jobs if video is not None]
+    jobs = [episode for episode in context.episodes if not episode.has_srt]
     if not jobs:
-        logger.info("No episode MP4 files found; skipping audio alignment")
+        logger.info("No episodes need subtitle alignment")
         return
 
     english = next(
@@ -39,13 +34,22 @@ def align_subtitles(context: Context) -> None:
     # A previously generated English SRT is an authoritative timing source and
     # avoids needing to run forced alignment again.
     remaining_jobs = []
-    for episode, video in jobs:
-        english_subtitles = episode.subtitles.get(english.code, [])
-        srt_path = context.tv_dir / episode.name / f"{english.name}.srt"
+    for episode in jobs:
+        episode_dir = context.tv_dir / episode.dir_name
+        video = next(iter(sorted(episode_dir.glob("*.mp4"))), None)
+        srt_path = context.tv_dir / episode.dir_name / f"{english.name}.srt"
+        if episode.yaml_has_timestamps:
+            if _apply_yaml_timings(episode, english.code):
+                logger.info("Applied existing subtitles.yaml timings: %s", episode.dir_name)
+            else:
+                logger.warning("Could not match subtitles.yaml cues to English subtitles: %s", episode.dir_name)
+            continue
         if srt_path.is_file() and _apply_srt_timings(episode, english.code, srt_path):
             logger.info("Applied existing English SRT timings to all languages: %s", srt_path.name)
-        else:
+        elif video is not None:
             remaining_jobs.append((episode, video))
+        else:
+            logger.info("No MP4 or timed English SRT for %s; cannot create timed subtitles", episode.dir_name)
     jobs = remaining_jobs
     if not jobs:
         return
@@ -90,7 +94,7 @@ def align_subtitles(context: Context) -> None:
     for index, (episode, video) in enumerate(episode_jobs, start=1):
         subtitles = episode.subtitles.get(english.code, [])
         if not subtitles:
-            logger.warning("Skipping %s: no English subtitles to align", episode.name)
+            logger.warning("Skipping %s: no English subtitles to align", episode.dir_name)
             continue
         logger.info(
             "Aligning episode %d/%d (%d English cues): %s",
@@ -101,10 +105,10 @@ def align_subtitles(context: Context) -> None:
         )
         aligned = _align_episode(whisperx, align_model, metadata, video, subtitles, device)
         if not aligned:
-            logger.warning("WhisperX returned no word timings for %s", episode.name)
+            logger.warning("WhisperX returned no word timings for %s", episode.dir_name)
             continue
         if not _apply_word_timings(episode, english.code, aligned):
-            logger.warning("Skipping SRT output for %s: not every English cue received timings", episode.name)
+            logger.warning("Skipping SRT output for %s: not every English cue received timings", episode.dir_name)
 
 
 def _align_episode(whisperx, align_model, metadata, video, subtitles, device):
@@ -196,6 +200,38 @@ def _apply_srt_timings(episode: Episode, english_code: str, srt_path) -> bool:
         if language_subtitles is english_subtitles:
             continue
         for subtitle in language_subtitles:
+            subtitle.start_seconds, subtitle.end_seconds = timings.get(
+                subtitle.order_number, (None, None)
+            )
+    return True
+
+
+def _apply_yaml_timings(episode: Episode, english_code: str) -> bool:
+    """Apply existing YAML cue timings to matching English cues and translations."""
+    english_subtitles = episode.subtitles.get(english_code, [])
+    if not english_subtitles:
+        return False
+    yaml_cues = [cue for cue in episode.yaml_cues if cue[0] and cue[1]]
+    cue_index = 0
+    for subtitle in english_subtitles:
+        if not subtitle.text.strip() or cue_index >= len(yaml_cues):
+            continue
+        start, end, text = yaml_cues[cue_index]
+        if text and " ".join(subtitle.text.split()) != " ".join(text.split()):
+            continue
+        subtitle.start_seconds = _parse_timestamp(start)
+        subtitle.end_seconds = _parse_timestamp(end)
+        cue_index += 1
+    if cue_index != len(yaml_cues):
+        return False
+    timings = {
+        subtitle.order_number: (subtitle.start_seconds, subtitle.end_seconds)
+        for subtitle in english_subtitles
+    }
+    for subtitles in episode.subtitles.values():
+        if subtitles is english_subtitles:
+            continue
+        for subtitle in subtitles:
             subtitle.start_seconds, subtitle.end_seconds = timings.get(
                 subtitle.order_number, (None, None)
             )

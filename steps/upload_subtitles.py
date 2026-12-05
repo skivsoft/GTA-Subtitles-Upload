@@ -20,7 +20,7 @@ VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{11}$")
 SCOPES = ["https://www.googleapis.com/auth/youtube.force-ssl"]
 
 
-@step(depends_on=("write_srt_files",))
+@step(depends_on=("write_subtitles_smi",))
 def upload_subtitles(context: Context) -> None:
     """Upload subtitles, stopping cleanly if the YouTube quota is exhausted."""
     try:
@@ -35,16 +35,16 @@ def _upload_subtitles(context: Context) -> None:
     """Upload SRT files for each episode with an ``upload.url`` file."""
     upload_jobs = []
     for episode in context.episodes:
-        episode_dir = context.tv_dir / episode.name
+        episode_dir = context.tv_dir / episode.dir_name
         url_file = episode_dir / "upload.url"
         if not url_file.is_file():
             continue
         video_id = _video_id(url_file.read_text(encoding="utf-8-sig").strip())
         srt_files = sorted(episode_dir.glob("*.srt"), key=lambda path: path.name.casefold())
         if not srt_files:
-            logger.warning("Skipping YouTube upload for %s: no SRT files", episode.name)
+            logger.warning("Skipping YouTube upload for %s: no SRT files", episode.dir_name)
             continue
-        upload_jobs.extend((episode.name, video_id, path) for path in srt_files)
+        upload_jobs.extend((episode.episode_name, video_id, path) for path in srt_files)
 
     if not upload_jobs:
         logger.info("No episodes with upload.url files and SRT subtitles")

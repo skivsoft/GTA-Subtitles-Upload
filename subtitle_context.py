@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ClassVar
 import tomllib
 
 
@@ -21,9 +22,14 @@ class Subtitle:
 class Episode:
     """An episode folder and its extracted subtitles."""
 
-    name: str
+    dir_name: str
+    episode_name: str
+    table_id: str | None = None
     has_srt: bool = False
     subtitles: dict[str, list[Subtitle]] = field(default_factory=dict)
+    yaml_cues: list[tuple[str | None, str | None, str]] = field(default_factory=list)
+    yaml_has_timestamps: bool = False
+    yaml_language_codes: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -38,6 +44,9 @@ class Language:
 @dataclass
 class Context:
     """Data shared by all steps in the subtitle preparation pipeline."""
+
+    M_COLOR: ClassVar[str] = "#808080"
+    T_COLOR: ClassVar[str] = "#ff00ff"
 
     script_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parent)
     config_path: Path | None = None
