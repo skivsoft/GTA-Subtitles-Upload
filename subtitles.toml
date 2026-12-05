@@ -1,0 +1,4 @@
+﻿[paths]
+# Paths are resolved relative to this file.
+tv = "../TV"
+text = "../GIT/gta6-text-lang"

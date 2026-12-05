@@ -1,0 +1,20 @@
+﻿[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gta-subtitles"
+version = "0.1.0"
+description = "Extract, align, and publish GTA episode subtitles"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+align = ["whisperx", "tqdm"]
+youtube = ["google-api-python-client", "google-auth-oauthlib", "google-auth", "python-dotenv"]
+
+[project.scripts]
+gta-subtitles = "Subtitles.subtitles:main"
+
+[tool.setuptools.packages.find]
+include = ["Subtitles*"]
