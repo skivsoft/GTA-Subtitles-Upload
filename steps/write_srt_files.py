@@ -1,15 +1,17 @@
-﻿"""Write language SRT files into episode folders."""
+"""Write language SRT files into episode folders."""
 
 import logging
 import re
 
 from ..subtitle_context import Context
+from . import step
 
 
 logger = logging.getLogger(__name__)
 INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*]')
 
 
+@step(depends_on=("align_subtitles",))
 def write_srt_files(context: Context) -> None:
     """Write only timed SRT subtitle files."""
     srt_files_written = 0

@@ -1,16 +1,18 @@
-﻿"""Discover language TSV files in the localization directory."""
+"""Discover language TSV files in the localization directory."""
 
 import re
 import logging
 import csv
 
 from ..subtitle_context import Context, Language
+from . import step
 
 
 LANGUAGE_FILE_PATTERN = re.compile(r"^[a-z]{2}-[A-Z]{2}\.tsv$")
 logger = logging.getLogger(__name__)
 
 
+@step(depends_on=())
 def get_languages(context: Context) -> None:
     """Store each available ``aa-BB.tsv`` language file in context."""
 

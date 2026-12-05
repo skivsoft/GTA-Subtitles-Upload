@@ -1,13 +1,16 @@
-﻿"""Discover episode folders under the TV directory."""
+"""Discover episode folders under the TV directory."""
 
 import logging
 
 from ..subtitle_context import Context, Episode
 
+from . import step
+
 
 logger = logging.getLogger(__name__)
 
 
+@step(depends_on=())
 def get_episodes(context: Context) -> None:
     """Store episode folders and mark those with more than one SRT file."""
 

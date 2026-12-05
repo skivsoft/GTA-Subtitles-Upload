@@ -1,4 +1,4 @@
-﻿"""Align ordered English subtitles to episode audio when an MP4 is available."""
+"""Align ordered English subtitles to episode audio when an MP4 is available."""
 
 from __future__ import annotations
 
@@ -7,12 +7,14 @@ import re
 import shutil
 
 from ..subtitle_context import Context, Episode, Subtitle
+from . import step
 
 
 logger = logging.getLogger(__name__)
 WORD_PATTERN = re.compile(r"[\w']+", re.UNICODE)
 
 
+@step(depends_on=("extract_subtitles",))
 def align_subtitles(context: Context) -> None:
     """Use an existing English SRT or WhisperX timings, then share them by cue label."""
 

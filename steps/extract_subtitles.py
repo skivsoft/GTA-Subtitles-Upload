@@ -1,15 +1,17 @@
-﻿"""Extract and order episode subtitles for every discovered language."""
+"""Extract and order episode subtitles for every discovered language."""
 
 import csv
 import logging
 import re
 
 from ..subtitle_context import Context, Subtitle
+from . import step
 
 
 logger = logging.getLogger(__name__)
 
 
+@step(depends_on=("get_episodes", "get_languages"))
 def extract_subtitles(context: Context) -> None:
     """Load matching story rows from each language TSV."""
 

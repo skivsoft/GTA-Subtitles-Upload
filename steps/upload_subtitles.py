@@ -1,4 +1,4 @@
-﻿"""Upload episode SRT files to YouTube videos listed in ``upload.url``."""
+"""Upload episode SRT files to YouTube videos listed in ``upload.url``."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..subtitle_context import Context
+from . import step
 
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,18 @@ VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{11}$")
 SCOPES = ["https://www.googleapis.com/auth/youtube.force-ssl"]
 
 
+@step(depends_on=("write_srt_files",))
 def upload_subtitles(context: Context) -> None:
+    """Upload subtitles, stopping cleanly if the YouTube quota is exhausted."""
+    try:
+        _upload_subtitles(context)
+    except Exception as error:
+        if not _is_quota_exceeded(error):
+            raise
+        logger.info("Stopping YouTube subtitle uploads: daily API quota is exhausted")
+
+
+def _upload_subtitles(context: Context) -> None:
     """Upload SRT files for each episode with an ``upload.url`` file."""
     upload_jobs = []
     for episode in context.episodes:
@@ -125,7 +137,7 @@ def _execute_youtube_request(request, action: str):
                 reset_text = reset.astimezone(riga).strftime("%Y-%m-%d %H:%M %Z")
             except ZoneInfoNotFoundError:
                 reset_text = "midnight Pacific Time (America/Los_Angeles); convert to Riga time (Europe/Riga)"
-            logger.error(
+            logger.info(
                 "YouTube API quota exceeded while %s. The daily quota resets at %s.",
                 action,
                 reset_text,
@@ -201,16 +213,22 @@ def _youtube_client(context: Context):
             "google-api-python-client google-auth-oauthlib google-auth python-dotenv`."
         ) from error
 
-    load_dotenv(context.script_dir / ".env")
+    env_file = context.script_dir / ".env"
+    load_dotenv(env_file)
 
-    client_secrets = Path(
-        os.environ.get("YOUTUBE_CLIENT_SECRETS", context.script_dir / "client_secret.json")
+    def configured_path(variable: str, default: Path) -> Path:
+        value = os.environ.get(variable)
+        path = Path(value).expanduser() if value else default
+        if not path.is_absolute():
+            path = env_file.parent / path
+        return path.resolve()
+
+    client_secrets = configured_path(
+        "YOUTUBE_CLIENT_SECRETS", context.script_dir / "client_secret.json"
     )
-    token_file = Path(
-        os.environ.get(
-            "YOUTUBE_TOKEN_FILE",
-            Path.home() / ".config" / "gta-subtitles" / "youtube-token.json",
-        )
+    token_file = configured_path(
+        "YOUTUBE_TOKEN_FILE",
+        Path.home() / ".config" / "gta-subtitles" / "youtube-token.json",
     )
     if not client_secrets.is_file():
         raise FileNotFoundError(
