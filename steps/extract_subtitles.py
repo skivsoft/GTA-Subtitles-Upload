@@ -18,16 +18,18 @@ def extract_subtitles(context: Context) -> None:
     episodes = [
         episode
         for episode in context.episodes
-        if not episode.has_srt and len(episode.yaml_language_codes) <= 1
+        if not episode.has_srt
+        and (len(episode.yaml_language_codes) <= 1 or not episode.yaml_timings_plausible)
     ]
     skipped_yaml_episodes = [
-        episode for episode in context.episodes if len(episode.yaml_language_codes) > 1
+        episode
+        for episode in context.episodes
+        if len(episode.yaml_language_codes) > 1 and episode.yaml_timings_plausible
     ]
     for episode in skipped_yaml_episodes:
         logger.info(
-            "Skipping subtitle extraction for %s: subtitles.yaml already has translations for %s",
+            "Skipping subtitle extraction for %s: subtitles.yaml already has translations",
             episode.dir_name,
-            ", ".join(sorted(episode.yaml_language_codes)),
         )
     if not episodes:
         logger.info("No episodes need subtitle extraction")

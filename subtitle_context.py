@@ -29,6 +29,7 @@ class Episode:
     subtitles: dict[str, list[Subtitle]] = field(default_factory=dict)
     yaml_cues: list[tuple[str | None, str | None, str]] = field(default_factory=list)
     yaml_has_timestamps: bool = False
+    yaml_timings_plausible: bool = False
     yaml_language_codes: set[str] = field(default_factory=set)
 
 

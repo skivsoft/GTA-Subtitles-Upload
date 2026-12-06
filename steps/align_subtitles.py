@@ -137,8 +137,12 @@ def _apply_word_timings(episode: Episode, english_code: str, word_timings: list[
         cue_words = word_timings[word_index : word_index + word_count]
         if len(cue_words) != word_count or any(word.get("end") is None for word in cue_words):
             break
-        subtitle.start_seconds = float(cue_words[0]["start"])
-        subtitle.end_seconds = float(cue_words[-1]["end"])
+        start = float(cue_words[0]["start"])
+        end = float(cue_words[-1]["end"])
+        if end - start > 5.0:
+            start = max(0.0, end - 2.0)
+        subtitle.start_seconds = start
+        subtitle.end_seconds = end
         word_index += len(cue_words)
 
     if any(
